@@ -25,6 +25,28 @@ export function formatVoltage(val, precision = 3) {
   return { value: formatted, unit: 'V', full: `${formatted} V` };
 }
 
+export function formatCurrent(valA, valMA, isCurrentPowerAvailable = true, precision = 3) {
+  if (isCurrentPowerAvailable === false || !isAvailable(valA)) {
+    return { value: 'Unavailable', unit: '', full: 'Unavailable', subValue: null };
+  }
+  const formatted = Number(valA).toFixed(precision);
+  const sub = isAvailable(valMA)
+    ? `${Number(valMA).toFixed(1)} mA`
+    : `${(Number(valA) * 1000).toFixed(1)} mA`;
+  return { value: formatted, unit: 'A', full: `${formatted} A`, subValue: sub };
+}
+
+export function formatPower(valW, valMW, isCurrentPowerAvailable = true, precision = 2) {
+  if (isCurrentPowerAvailable === false || !isAvailable(valW)) {
+    return { value: 'Unavailable', unit: '', full: 'Unavailable', subValue: null };
+  }
+  const formatted = Number(valW).toFixed(precision);
+  const sub = isAvailable(valMW)
+    ? `${Number(valMW).toFixed(0)} mW`
+    : `${(Number(valW) * 1000).toFixed(0)} mW`;
+  return { value: formatted, unit: 'W', full: `${formatted} W`, subValue: sub };
+}
+
 export function formatTemperature(val, precision = 1) {
   if (!isAvailable(val) || val <= -55 || val > 125) {
     return { value: 'N/A', unit: '°C', full: 'N/A' };
