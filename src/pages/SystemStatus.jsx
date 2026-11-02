@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   RefreshCw,
   HelpCircle,
+  Zap,
   ZapOff
 } from 'lucide-react';
 import StatusBadge from '../components/common/StatusBadge';
@@ -26,6 +27,8 @@ import {
   formatHumidity,
   formatAdc,
   formatDeviation,
+  formatCurrent,
+  formatPower,
   isAvailable
 } from '../utils/formatters';
 
@@ -50,6 +53,16 @@ export default function SystemStatus() {
 
   const dev = liveData?.device;
   const avail = liveData?.availability;
+
+  const isCurrentPowerAvailable = Boolean(avail?.currentPowerAvailable);
+  const currA = liveData?.electrical?.current_A;
+  const currMA = liveData?.electrical?.current_mA;
+  const powW = liveData?.electrical?.power_W;
+  const powMW = liveData?.electrical?.power_mW;
+
+  const fCurrent = formatCurrent(currA, currMA, isCurrentPowerAvailable);
+  const fPower = formatPower(powW, powMW, isCurrentPowerAvailable);
+  const hasLiveElectrical = isCurrentPowerAvailable && fCurrent.value !== 'Unavailable' && fPower.value !== 'Unavailable';
 
   // Sensor diagnostic rows
   const sensors = [
@@ -131,6 +144,15 @@ export default function SystemStatus() {
       latestValue: liveData?.security?.limitSwitch2Open ? 'OPEN (High)' : 'CLOSED (Low)',
       diagnosticState: liveData?.security?.limitSwitch2Open !== undefined ? 'Active Pull-up' : 'Not directly reported',
       diagnosticType: 'normal'
+    },
+    {
+      name: 'INA219 DC Current & Power Sensor',
+      pin: 'I2C (GPIO 21, 22)',
+      latestValue: hasLiveElectrical
+        ? `${fCurrent.full} (${fCurrent.subValue}) | ${fPower.full}`
+        : 'Unavailable',
+      diagnosticState: hasLiveElectrical ? 'Reporting' : 'Unavailable',
+      diagnosticType: hasLiveElectrical ? 'normal' : 'neutral'
     }
   ];
 
@@ -192,14 +214,17 @@ export default function SystemStatus() {
         </div>
       </section>
 
-      {/* 11.3 Current and Power Availability (INA219 Unconnected Notice) */}
+      {/* 11.3 Current and Power Availability (INA219 Live / Unavailable Status) */}
       <section className="card" style={{ borderColor: 'var(--info-blue-border)' }}>
         <div className="card-header">
           <div className="card-title-group">
-            <ZapOff size={18} color="#38BDF8" />
+            {hasLiveElectrical ? <Zap size={18} color="#38BDF8" /> : <ZapOff size={18} color="#38BDF8" />}
             <h3 className="card-title">Electrical Power & Current Availability</h3>
           </div>
-          <StatusBadge type="neutral" label="INA219 Not Connected" />
+          <StatusBadge
+            type={hasLiveElectrical ? 'normal' : 'neutral'}
+            label={hasLiveElectrical ? 'INA219 Connected & Active' : 'INA219 Unavailable'}
+          />
         </div>
 
         <div style={{
@@ -214,21 +239,40 @@ export default function SystemStatus() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
             <div style={{ padding: 12, background: 'var(--bg-card)', borderRadius: 6, border: '1px solid var(--border-subtle)' }}>
               <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Current Measurement</span>
-              <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--neutral-gray)', marginTop: 2 }}>
-                Current measurement unavailable
-              </p>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 4 }}>
+                <span className="tabular-nums font-mono" style={{ fontSize: 18, fontWeight: 700, color: fCurrent.value !== 'Unavailable' ? '#38BDF8' : 'var(--neutral-gray)' }}>
+                  {fCurrent.value !== 'Unavailable' ? `${fCurrent.value} ${fCurrent.unit}` : 'Unavailable'}
+                </span>
+                {fCurrent.subValue && (
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>({fCurrent.subValue})</span>
+                )}
+              </div>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginTop: 4 }}>
+                Firebase: /BIT_Solar/current/electrical/current_A
+              </span>
             </div>
             <div style={{ padding: 12, background: 'var(--bg-card)', borderRadius: 6, border: '1px solid var(--border-subtle)' }}>
               <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Power Output (Wattage)</span>
-              <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--neutral-gray)', marginTop: 2 }}>
-                Power measurement unavailable
-              </p>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 4 }}>
+                <span className="tabular-nums font-mono" style={{ fontSize: 18, fontWeight: 700, color: fPower.value !== 'Unavailable' ? '#FBBF24' : 'var(--neutral-gray)' }}>
+                  {fPower.value !== 'Unavailable' ? `${fPower.value} ${fPower.unit}` : 'Unavailable'}
+                </span>
+                {fPower.subValue && (
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>({fPower.subValue})</span>
+                )}
+              </div>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginTop: 4 }}>
+                Firebase: /BIT_Solar/current/electrical/power_W
+              </span>
             </div>
           </div>
 
           <p style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.45, marginTop: 4 }}>
             <strong>Device Note: </strong>
-            {avail?.currentPowerNote || 'INA219 not connected'}. In compliance with project guidelines, electrical power is not calculated or guessed from voltage alone, and no fabricated current figures are presented.
+            {avail?.currentPowerNote || (hasLiveElectrical ? 'INA219 sensor active and streaming' : 'INA219 not connected or reporting')}.
+            {hasLiveElectrical
+              ? ' Live electrical telemetry streams directly from /BIT_Solar/current/electrical. Bus voltage is excluded from display.'
+              : ' In compliance with project guidelines, electrical power is not calculated or guessed from voltage alone, and no fabricated current figures are presented.'}
           </p>
         </div>
       </section>
