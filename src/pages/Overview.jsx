@@ -10,7 +10,8 @@ import {
   Compass,
   AlertTriangle,
   Clock,
-  ExternalLink
+  ExternalLink,
+  Activity
 } from 'lucide-react';
 import MetricCard from '../components/cards/MetricCard';
 import PanelCard from '../components/cards/PanelCard';
@@ -28,6 +29,8 @@ import {
   formatRssi,
   formatTimestamp,
   formatTimeShort,
+  formatCurrent,
+  formatPower,
   isAvailable
 } from '../utils/formatters';
 
@@ -77,6 +80,16 @@ export default function Overview() {
   const ldr2 = formatAdc(liveData?.light?.ldr2Adc);
   const rssi = formatRssi(liveData?.device?.wifiRssiDbm);
   const tDev = formatDeviation(liveData?.tilt?.deviationDegrees);
+
+  const isCurrentPowerAvailable = Boolean(liveData?.availability?.currentPowerAvailable);
+  const currA = liveData?.electrical?.current_A;
+  const currMA = liveData?.electrical?.current_mA;
+  const powW = liveData?.electrical?.power_W;
+  const powMW = liveData?.electrical?.power_mW;
+
+  const fCurrent = formatCurrent(currA, currMA, isCurrentPowerAvailable);
+  const fPower = formatPower(powW, powMW, isCurrentPowerAvailable);
+  const hasLiveElectrical = isCurrentPowerAvailable && fCurrent.value !== 'Unavailable';
 
   const envAlert = liveData?.alerts?.environment;
   const getEnvAlertSeverity = () => {
@@ -149,6 +162,30 @@ export default function Overview() {
           unit={tAmb.unit}
           accent="amber"
           secondaryText="Current ambient reading from DHT11"
+        />
+      </section>
+
+      {/* Live Electrical Current & Power (INA219) */}
+      <section className="kpi-grid-2">
+        <MetricCard
+          icon={Activity}
+          label="Current (INA219)"
+          value={fCurrent.value}
+          unit={fCurrent.value !== 'Unavailable' ? fCurrent.unit : ''}
+          accent="blue"
+          secondaryText={fCurrent.subValue ? `Equivalent to ${fCurrent.subValue}` : (hasLiveElectrical ? 'Live current from INA219 sensor' : 'Current reading unavailable')}
+          badge={hasLiveElectrical ? 'Live Reading' : 'Unavailable'}
+          badgeType={hasLiveElectrical ? 'normal' : 'neutral'}
+        />
+        <MetricCard
+          icon={Zap}
+          label="Power Output"
+          value={fPower.value}
+          unit={fPower.value !== 'Unavailable' ? fPower.unit : ''}
+          accent="amber"
+          secondaryText={fPower.subValue ? `Equivalent to ${fPower.subValue}` : (hasLiveElectrical ? 'Live solar power output' : 'Power reading unavailable')}
+          badge={hasLiveElectrical ? 'Live Reading' : 'Unavailable'}
+          badgeType={hasLiveElectrical ? 'normal' : 'neutral'}
         />
       </section>
 
