@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { PanelsTopLeft, Sun, Zap, Thermometer, AlertCircle, Info, Settings2 } from 'lucide-react';
+import { PanelsTopLeft, Sun, Zap, Thermometer, AlertCircle, Info, Settings2, Activity } from 'lucide-react';
 import PanelCard from '../components/cards/PanelCard';
+import MetricCard from '../components/cards/MetricCard';
 import VoltageChart from '../components/charts/VoltageChart';
 import StatusBadge from '../components/common/StatusBadge';
 import AlertBanner from '../components/alerts/AlertBanner';
 import LoadingState from '../components/common/LoadingState';
-import { formatVoltage, formatTemperature, isAvailable } from '../utils/formatters';
+import { formatVoltage, formatTemperature, formatCurrent, formatPower, isAvailable } from '../utils/formatters';
 
 const DEFAULT_LOW_VOLTAGE = Number(import.meta.env.VITE_LOW_VOLTAGE_THRESHOLD_V) || 2.0;
 
@@ -25,6 +26,16 @@ export default function SolarPanels() {
 
   const p1T = liveData?.temperature?.panel1C;
   const p2T = liveData?.temperature?.panel2C;
+
+  const isCurrentPowerAvailable = Boolean(liveData?.availability?.currentPowerAvailable);
+  const currA = liveData?.electrical?.current_A;
+  const currMA = liveData?.electrical?.current_mA;
+  const powW = liveData?.electrical?.power_W;
+  const powMW = liveData?.electrical?.power_mW;
+
+  const fCurrent = formatCurrent(currA, currMA, isCurrentPowerAvailable);
+  const fPower = formatPower(powW, powMW, isCurrentPowerAvailable);
+  const hasLiveElectrical = isCurrentPowerAvailable && fCurrent.value !== 'Unavailable';
 
   // Differences
   const hasBothVoltages = isAvailable(p1V) && isAvailable(p2V) && p1V >= 0 && p2V >= 0;
@@ -181,6 +192,30 @@ export default function SolarPanels() {
         </div>
       </section>
 
+      {/* 5.4 Live Electrical Current & Power (INA219) */}
+      <section className="kpi-grid-2">
+        <MetricCard
+          icon={Activity}
+          label="Current (INA219)"
+          value={fCurrent.value}
+          unit={fCurrent.value !== 'Unavailable' ? fCurrent.unit : ''}
+          accent="blue"
+          secondaryText={fCurrent.subValue ? `Equivalent to ${fCurrent.subValue}` : (hasLiveElectrical ? 'Measured DC current' : 'Current reading unavailable')}
+          badge={hasLiveElectrical ? 'Live Reading' : 'Unavailable'}
+          badgeType={hasLiveElectrical ? 'normal' : 'neutral'}
+        />
+        <MetricCard
+          icon={Zap}
+          label="Power Output"
+          value={fPower.value}
+          unit={fPower.value !== 'Unavailable' ? fPower.unit : ''}
+          accent="amber"
+          secondaryText={fPower.subValue ? `Equivalent to ${fPower.subValue}` : (hasLiveElectrical ? 'Live solar power' : 'Power reading unavailable')}
+          badge={hasLiveElectrical ? 'Live Reading' : 'Unavailable'}
+          badgeType={hasLiveElectrical ? 'normal' : 'neutral'}
+        />
+      </section>
+
       {/* 5.2 Voltage Comparison Chart */}
       <section className="chart-card">
         <div className="chart-header">
@@ -218,7 +253,9 @@ export default function SolarPanels() {
           <div>
             <strong style={{ color: 'var(--text-primary)' }}>Electrical Measurement Transparency:</strong>
             <p style={{ marginTop: 2 }}>
-              The INA219 current sensor is not connected. Consequently, electrical current (amperes), wattage, and total power generation cannot be measured. No power values or conversion efficiency figures are inferred.
+              {hasLiveElectrical
+                ? 'Live DC current and power are measured via the INA219 sensor on the solar bus (/BIT_Solar/current/electrical). Bus voltage is excluded from display.'
+                : 'If the INA219 current sensor is disconnected or unavailable, current and power display as "Unavailable". In compliance with project guidelines, no fabricated current figures or inferred power values are shown.'}
             </p>
           </div>
         </div>
